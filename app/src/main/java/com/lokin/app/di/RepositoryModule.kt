@@ -28,4 +28,9 @@ abstract class RepositoryModule {
     abstract fun bindSleepRepository(impl: SleepRepositoryImpl): SleepRepository
     @Binds @Singleton
     abstract fun bindVitalRepository(impl: VitalRepositoryImpl): VitalRepository
+    @Binds @Singleton
+    abstract fun bindMealRepository(impl: MealRepositoryImpl): MealRepository
+
+    @Binds @Singleton
+    abstract fun bindStreakRepository(impl: StreakRepositoryImpl): StreakRepository
 }

@@ -91,6 +91,10 @@ fun ProfileScreen(
                 enabled = canSave,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Lưu hồ sơ") }
+            OutlinedButton(
+                onClick = { /* navigate to NotificationSettings */ },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("🔔 Cài đặt thông báo") }
 
             OutlinedButton(
                 onClick = {

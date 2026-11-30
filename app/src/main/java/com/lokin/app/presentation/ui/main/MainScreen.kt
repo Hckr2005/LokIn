@@ -21,6 +21,9 @@ import com.lokin.app.presentation.ui.sleep.SleepScreen
 import com.lokin.app.presentation.ui.water.WaterScreen
 import com.lokin.app.presentation.ui.weight.WeightScreen
 import com.lokin.app.presentation.ui.history.HistoryScreen
+import com.lokin.app.presentation.ui.notifications.NotificationSettingsScreen
+import com.lokin.app.presentation.ui.nutrition.NutritionScreen
+import com.lokin.app.presentation.ui.streak.StreakScreen
 import com.lokin.app.presentation.ui.vitals.VitalScreen
 
 @Composable
@@ -32,6 +35,7 @@ fun MainScreen() {
         BottomNavItem.Water,
         BottomNavItem.Exercise,
         BottomNavItem.Profile
+
     )
 
     Scaffold(
@@ -77,6 +81,16 @@ fun MainScreen() {
             composable(Screen.Goals.route)     { GoalsScreen(onBack = { navController.popBackStack() }) }
             composable(Screen.Vitals.route)    { VitalScreen(onBack = { navController.popBackStack() }) }
             composable(Screen.History.route)   { HistoryScreen(onBack = { navController.popBackStack() }) }
+            // Thêm vào NavHost trong MainScreen.kt
+            composable(Screen.Nutrition.route) {
+                NutritionScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Streaks.route) {
+                StreakScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.NotificationSettings.route) {
+                NotificationSettingsScreen(onBack = { navController.popBackStack() })
+            }
         }
     }
 }

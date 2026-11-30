@@ -22,4 +22,5 @@ sealed class Screen(val route: String) {
     object Streaks    : Screen("streaks")
     object Report     : Screen("report")
     object Main : Screen("main")
+    object NotificationSettings : Screen("notification_settings")
 }
