@@ -12,6 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lokin.app.data.preferences.NotifSettings
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -20,6 +24,7 @@ fun NotificationSettingsScreen(
     viewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
     val saved by viewModel.settings.collectAsState()
+    val context = LocalContext.current
 
     // Local draft state
     var waterEnabled   by remember(saved) { mutableStateOf(saved.waterEnabled) }
@@ -51,20 +56,6 @@ fun NotificationSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Spacer(Modifier.height(4.dp))
-
-            // Streak — luôn bật, không có toggle
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("🔥 Streak", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "10 nhắc nhở ngẫu nhiên mỗi ngày, tần suất tăng dần về cuối ngày. Tự động chia tay nếu streak bị phá.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            HorizontalDivider()
 
             // Nước
             ReminderRow(
@@ -107,18 +98,27 @@ fun NotificationSettingsScreen(
 
             Button(
                 onClick = {
-                    viewModel.save(NotifSettings(
-                        waterEnabled    = waterEnabled,
-                        waterHour       = waterHour,
-                        waterMinute     = waterMinute,
-                        exerciseEnabled = exEnabled,
-                        exerciseHour    = exHour,
-                        exerciseMinute  = exMinute,
-                        sleepEnabled    = sleepEnabled,
-                        sleepHour       = sleepHour,
-                        sleepMinute     = sleepMinute
-                    ))
-                    onBack()
+                    viewModel.save(
+                        NotifSettings(
+                            waterEnabled    = waterEnabled,
+                            waterHour       = waterHour,
+                            waterMinute     = waterMinute,
+                            exerciseEnabled = exEnabled,
+                            exerciseHour    = exHour,
+                            exerciseMinute  = exMinute,
+                            sleepEnabled    = sleepEnabled,
+                            sleepHour       = sleepHour,
+                            sleepMinute     = sleepMinute
+                        )
+                    )
+                    if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        onBack()
+                    } else {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Lưu cài đặt") }

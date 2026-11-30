@@ -22,6 +22,7 @@ private fun String.toNum() = replace(',', '.').toFloatOrNull()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
+    onOpenNotifications: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
@@ -92,7 +93,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Lưu hồ sơ") }
             OutlinedButton(
-                onClick = { /* navigate to NotificationSettings */ },
+                onClick = onOpenNotifications,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("🔔 Cài đặt thông báo") }
 

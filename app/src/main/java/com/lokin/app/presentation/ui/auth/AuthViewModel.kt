@@ -30,11 +30,9 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState(isLoading = true)
             authRepository.loginWithEmail(email, password)
                 .onSuccess {
-                    android.util.Log.d("LOKIN_AUTH", "Login success")
                     _uiState.value = AuthUiState(isSuccess = true)
                 }
                 .onFailure {
-                    android.util.Log.e("LOKIN_AUTH", "Login failure: ${it.javaClass.name} - ${it.message}")
                     _uiState.value = AuthUiState(error = mapAuthError(it))
                 }
         }
@@ -85,7 +83,7 @@ class AuthViewModel @Inject constructor(
             "too many requests"        in msg -> "Quá nhiều lần thử, vui lòng đợi"
             "weak password"            in msg -> "Mật khẩu quá yếu, cần ít nhất 6 ký tự"
             "invalid credential"       in msg -> "Email hoặc mật khẩu không đúng"
-            else -> "Đã xảy ra lỗi: $msg"   // tạm thời hiện msg gốc để debug
+            else -> "Đã xảy ra lỗi"
         }
     }
 }

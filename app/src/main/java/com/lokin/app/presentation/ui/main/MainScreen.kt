@@ -25,9 +25,11 @@ import com.lokin.app.presentation.ui.notifications.NotificationSettingsScreen
 import com.lokin.app.presentation.ui.nutrition.NutritionScreen
 import com.lokin.app.presentation.ui.streak.StreakScreen
 import com.lokin.app.presentation.ui.vitals.VitalScreen
+import com.lokin.app.util.RequestNotificationPermission
 
 @Composable
 fun MainScreen() {
+    RequestNotificationPermission()
     val navController = rememberNavController()
     val items = listOf(
         BottomNavItem.Dashboard,
@@ -75,7 +77,11 @@ fun MainScreen() {
             composable(Screen.Weight.route)    { WeightScreen() }
             composable(Screen.Water.route)     { WaterScreen() }
             composable(Screen.Exercise.route)  { ExerciseScreen() }
-            composable(Screen.Profile.route)   { ProfileScreen() }
+            composable(Screen.Profile.route) {
+                ProfileScreen(
+                    onOpenNotifications = { navController.navigate(Screen.NotificationSettings.route) }
+                )
+            }
             // Màn chi tiết (không nằm trên thanh dưới)
             composable(Screen.Sleep.route)     { SleepScreen(onBack = { navController.popBackStack() }) }
             composable(Screen.Goals.route)     { GoalsScreen(onBack = { navController.popBackStack() }) }

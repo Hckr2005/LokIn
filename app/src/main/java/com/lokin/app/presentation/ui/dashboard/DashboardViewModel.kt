@@ -136,11 +136,11 @@ class DashboardViewModel @Inject constructor(
                         calorieProgress = (calToday / calGoal).coerceIn(0f, 1f),
                         heartRate = latestHr?.heartRate,
                         heartRateLabel = hrStatus?.label ?: "",
-                        heartRateIsWarning = hrStatus?.level != VitalLevel.NORMAL,
+                        heartRateIsWarning = hrStatus != null && hrStatus.level != VitalLevel.NORMAL,
                         systolic = latestBp?.systolic,
                         diastolic = latestBp?.diastolic,
                         bpLabel = bpStatus?.label ?: "",
-                        bpIsWarning = bpStatus?.level != VitalLevel.NORMAL,
+                        bpIsWarning = bpStatus != null && bpStatus.level != VitalLevel.NORMAL,
                         calorieOverIsGood = calorieOverIsGood
                     )
                 }

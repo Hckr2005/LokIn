@@ -1,21 +1,32 @@
 package com.lokin.app.util
 
 import android.content.Context
-import androidx.work.*
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ListenableWorker
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.lokin.app.data.preferences.NotifSettings
-import com.lokin.app.worker.*
+import com.lokin.app.worker.ExerciseReminderWorker
+import com.lokin.app.worker.SleepReminderWorker
+import com.lokin.app.worker.StreakMidnightWorker
+import com.lokin.app.worker.StreakReminderWorker
+import com.lokin.app.worker.WaterReminderWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 @Singleton
 class NotificationScheduler @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val wm = WorkManager.getInstance(context)
+    private val wm: WorkManager get() = WorkManager.getInstance(context)
 
     fun scheduleAll(settings: NotifSettings) {
         scheduleWater(settings)
@@ -23,61 +34,47 @@ class NotificationScheduler @Inject constructor(
         scheduleSleep(settings)
     }
 
-    fun scheduleWater(s: NotifSettings) {
-        wm.cancelAllWorkByTag(WaterReminderWorker.TAG)
-        if (!s.waterEnabled) return
-        wm.enqueueUniquePeriodicWork(
-            WaterReminderWorker.TAG, ExistingPeriodicWorkPolicy.UPDATE,
-            periodicAt(s.waterHour, s.waterMinute, WaterReminderWorker.TAG)
-        )
-    }
+    fun scheduleWater(s: NotifSettings) = schedulePeriodic<WaterReminderWorker>(
+        WaterReminderWorker.TAG, s.waterEnabled, s.waterHour, s.waterMinute
+    )
 
-    fun scheduleExercise(s: NotifSettings) {
-        wm.cancelAllWorkByTag(ExerciseReminderWorker.TAG)
-        if (!s.exerciseEnabled) return
-        wm.enqueueUniquePeriodicWork(
-            ExerciseReminderWorker.TAG, ExistingPeriodicWorkPolicy.UPDATE,
-            periodicAt(s.exerciseHour, s.exerciseMinute, ExerciseReminderWorker.TAG)
-        )
-    }
+    fun scheduleExercise(s: NotifSettings) = schedulePeriodic<ExerciseReminderWorker>(
+        ExerciseReminderWorker.TAG, s.exerciseEnabled, s.exerciseHour, s.exerciseMinute
+    )
 
-    fun scheduleSleep(s: NotifSettings) {
-        wm.cancelAllWorkByTag(SleepReminderWorker.TAG)
-        if (!s.sleepEnabled) return
-        wm.enqueueUniquePeriodicWork(
-            SleepReminderWorker.TAG, ExistingPeriodicWorkPolicy.UPDATE,
-            periodicAt(s.sleepHour, s.sleepMinute, SleepReminderWorker.TAG)
-        )
-    }
+    fun scheduleSleep(s: NotifSettings) = schedulePeriodic<SleepReminderWorker>(
+        SleepReminderWorker.TAG, s.sleepEnabled, s.sleepHour, s.sleepMinute
+    )
 
-    /** Khởi động worker lúc nửa đêm (chạy 1 lần khi app mở lần đầu). */
     fun scheduleStreakMidnight() {
         wm.enqueueUniquePeriodicWork(
-            StreakMidnightWorker.TAG, ExistingPeriodicWorkPolicy.KEEP,
-            periodicAt(0, 1, StreakMidnightWorker.TAG)
+            StreakMidnightWorker.TAG,
+            ExistingPeriodicWorkPolicy.KEEP,
+            periodicAt<StreakMidnightWorker>(0, 1, StreakMidnightWorker.TAG)
         )
     }
 
-    /** Lên lịch 10 thông báo streak ngẫu nhiên trong ngày (7:00–23:30). */
-    fun scheduleTodayStreakReminders() {
+    fun scheduleTodayStreakReminders(force: Boolean = false) {
+        val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+        val dayStart = DateUtil.todayStart()
+        if (!force && prefs.getLong(KEY_STREAK_DAY, -1L) == dayStart) return
+        prefs.edit().putLong(KEY_STREAK_DAY, dayStart).apply()
+
         wm.cancelAllWorkByTag(StreakReminderWorker.TAG)
 
-        val now        = System.currentTimeMillis()
-        val todayStart = DateUtil.todayStart()
-        val start7am   = todayStart + 7 * 3600_000L
-        val end1130pm  = todayStart + (23 * 60 + 30) * 60_000L
-        val midnight   = DateUtil.todayEnd()
+        val now = System.currentTimeMillis()
+        val midnight = DateUtil.todayEnd()
+        val from = maxOf(dayStart + 7 * HOUR_MS, now + MIN_MS)
+        val to = dayStart + 23 * HOUR_MS + 30 * MIN_MS
+        if (from >= to) return
 
-        (1..10)
-            .map { Random.nextLong(start7am, end1130pm) }
-            .filter { it > now + 60_000L }   // chỉ giữ thời điểm tương lai
+        List(REMINDERS_PER_DAY) { from + ((to - from) * sqrt(Random.nextDouble())).toLong() }
             .sorted()
             .forEach { fireAt ->
-                val delay   = fireAt - now
-                val urgency = NotificationMessages.streakUrgencyLevel((midnight - fireAt) / 60_000L)
+                val urgency = NotificationMessages.streakUrgencyLevel((midnight - fireAt) / MIN_MS)
                 wm.enqueue(
                     OneTimeWorkRequestBuilder<StreakReminderWorker>()
-                        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                        .setInitialDelay(fireAt - now, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(StreakReminderWorker.KEY_URGENCY to urgency))
                         .addTag(StreakReminderWorker.TAG)
                         .build()
@@ -85,10 +82,27 @@ class NotificationScheduler @Inject constructor(
             }
     }
 
-    // --- helpers ---
+    private inline fun <reified W : ListenableWorker> schedulePeriodic(
+        tag: String,
+        enabled: Boolean,
+        hour: Int,
+        minute: Int
+    ) {
+        if (!enabled) {
+            wm.cancelUniqueWork(tag)
+            return
+        }
+        wm.enqueueUniquePeriodicWork(
+            tag,
+            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+            periodicAt<W>(hour, minute, tag)
+        )
+    }
 
     private inline fun <reified W : ListenableWorker> periodicAt(
-        hour: Int, minute: Int, tag: String
+        hour: Int,
+        minute: Int,
+        tag: String
     ): PeriodicWorkRequest =
         PeriodicWorkRequestBuilder<W>(24, TimeUnit.HOURS)
             .setInitialDelay(delayUntil(hour, minute), TimeUnit.MILLISECONDS)
@@ -96,7 +110,7 @@ class NotificationScheduler @Inject constructor(
             .build()
 
     private fun delayUntil(hour: Int, minute: Int): Long {
-        val now    = Calendar.getInstance()
+        val now = Calendar.getInstance()
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
@@ -105,5 +119,13 @@ class NotificationScheduler @Inject constructor(
         }
         if (target <= now) target.add(Calendar.DAY_OF_YEAR, 1)
         return target.timeInMillis - now.timeInMillis
+    }
+
+    private companion object {
+        const val STATE_PREFS = "notif_state"
+        const val KEY_STREAK_DAY = "streak_scheduled_day"
+        const val REMINDERS_PER_DAY = 10
+        const val HOUR_MS = 3_600_000L
+        const val MIN_MS = 60_000L
     }
 }

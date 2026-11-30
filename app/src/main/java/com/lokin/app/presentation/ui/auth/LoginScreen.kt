@@ -46,7 +46,6 @@ fun LoginScreen(
             if (token != null) viewModel.loginWithGoogle(token)
             else viewModel.showError("Không lấy được token Google")
         } catch (e: ApiException) {
-            android.util.Log.e("LOKIN_AUTH", "Google sign-in failed: ${e.statusCode}")
             if (e.statusCode != GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
                 viewModel.showError("Đăng nhập Google thất bại (mã ${e.statusCode})")
             }
